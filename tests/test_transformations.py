@@ -26,8 +26,11 @@ def test_classify_product_category_name():
 
 
 def test_classify_transaction_type():
-    assert classify_transaction_type(6) == "SALE"
-    assert classify_transaction_type(-2) == "RETURN"
+    assert classify_transaction_type(6, "85123A", "536365") == "SALE"
+    assert classify_transaction_type(-2, "85123A", "C536379") == "RETURN"
+    assert classify_transaction_type(1, "B", "A563185") == "ADJUSTMENT"
+    assert classify_transaction_type(1, "B", "A563186") == "ADJUSTMENT"
+    assert classify_transaction_type(1, "B", "A563187") == "ADJUSTMENT"
 
 
 def test_classify_price_quality():
@@ -47,8 +50,12 @@ def test_classify_customer_segment():
 
 def test_get_rejection_reasons():
     assert get_rejection_reasons("536365", "85123A", True, 6, 2.55) == []
-    # Reproduces the exact 2 bad-debt records in OnlineRetail.csv (A563186, A563187)
-    assert get_rejection_reasons("A563186", "B", True, 1, -11062.06) == ["Invalid UnitPrice"]
+    # Bad-debt adjustments (A563185, A563186, A563187) are preserved as ADJUSTMENT, not rejected
+    assert get_rejection_reasons("A563185", "B", True, 1, 11062.06) == []
+    assert get_rejection_reasons("A563186", "B", True, 1, -11062.06) == []
+    assert get_rejection_reasons("A563187", "B", True, 1, -11062.06) == []
+    # Non-adjustment negative prices are still rejected
+    assert get_rejection_reasons("536365", "85123A", True, 1, -5.0) == ["Invalid UnitPrice"]
     assert get_rejection_reasons("", "", False, 0, None) == [
         "Missing InvoiceNo",
         "Missing StockCode",

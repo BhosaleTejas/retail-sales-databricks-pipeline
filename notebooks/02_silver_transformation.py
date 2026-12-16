@@ -69,7 +69,9 @@ display(clean_df.limit(10))
 # COMMAND ----------
 
 # === CELL 3: Validate Business Rules & Quarantine Invalid Rows ===
-# What it does: Flags missing keys, invalid dates, zero/null quantity, or negative price; routes bad rows to rejected_orders (2 bad-debt rows) and keeps valid rows.
+# What it does: Flags missing keys, invalid dates, zero/null quantity, or negative price on non-adjustment rows. Preserves bad-debt adjustments (StockCode='B' / InvoiceNo LIKE 'A%') so A563185/A563186/A563187 stay together for financial reconciliation.
+is_adjustment_expr = (F.col("StockCode") == "B") | F.col("InvoiceNo").startswith("A")
+
 validated_df = clean_df.withColumn(
     "rejection_reason",
     F.concat_ws(
@@ -79,7 +81,7 @@ validated_df = clean_df.withColumn(
         F.when(F.col("InvoiceDate").isNull(), "Invalid InvoiceDate"),
         F.when(F.col("Quantity").isNull(), "Invalid Quantity"),
         F.when(F.col("Quantity") == 0, "Zero Quantity"),
-        F.when(F.col("UnitPrice").isNull() | (F.col("UnitPrice") < 0), "Invalid UnitPrice"),
+        F.when(F.col("UnitPrice").isNull() | ((F.col("UnitPrice") < 0) & (~is_adjustment_expr)), "Invalid UnitPrice"),
     )
 )
 
@@ -121,7 +123,12 @@ desc_upper = F.upper(F.trim(F.col("Description")))
 
 silver_df = (
     deduped_df
-    .withColumn("transaction_type", F.when(F.col("Quantity") < 0, "RETURN").otherwise("SALE"))
+    .withColumn(
+        "transaction_type",
+        F.when((F.col("StockCode") == "B") | F.col("InvoiceNo").startswith("A"), "ADJUSTMENT")
+         .when(F.col("Quantity") < 0, "RETURN")
+         .otherwise("SALE")
+    )
     .withColumn("transaction_value", F.round(F.col("Quantity") * F.col("UnitPrice"), 4))
     .withColumn(
         "description_quality",

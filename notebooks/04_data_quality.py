@@ -32,7 +32,7 @@ null_checks = silver_df.agg(
     F.sum(F.when(F.col("StockCode").isNull(), 1).otherwise(0)).alias("null_stockcode"),
     F.sum(F.when(F.col("InvoiceDate").isNull(), 1).otherwise(0)).alias("null_date"),
     F.sum(F.when(F.col("Quantity").isNull() | (F.col("Quantity") == 0), 1).otherwise(0)).alias("invalid_qty"),
-    F.sum(F.when(F.col("UnitPrice").isNull() | (F.col("UnitPrice") < 0), 1).otherwise(0)).alias("invalid_price"),
+    F.sum(F.when(F.col("UnitPrice").isNull() | ((F.col("UnitPrice") < 0) & (F.col("transaction_type") != "ADJUSTMENT")), 1).otherwise(0)).alias("invalid_price"),
 ).first()
 
 assert null_checks["null_invoice"] == 0, f"Found null InvoiceNo: {null_checks['null_invoice']}"

@@ -31,8 +31,10 @@ def classify_product_category_name(description: Optional[str]) -> str:
     return "Other Products"
 
 
-def classify_transaction_type(quantity: int) -> str:
-    """Classify a transaction as RETURN when Quantity < 0, otherwise SALE."""
+def classify_transaction_type(quantity: int, stock_code: Optional[str] = None, invoice_no: Optional[str] = None) -> str:
+    """Classify a transaction as ADJUSTMENT (bad-debt StockCode 'B' / InvoiceNo 'A*'), RETURN (Quantity < 0), or SALE."""
+    if (stock_code and stock_code.strip().upper() == "B") or (invoice_no and invoice_no.strip().upper().startswith("A")):
+        return "ADJUSTMENT"
     return "RETURN" if quantity < 0 else "SALE"
 
 
@@ -67,6 +69,10 @@ def get_rejection_reasons(
 ) -> List[str]:
     """Return a list of Silver validation failure reasons for a transaction row."""
     reasons: List[str] = []
+    is_adjustment = (
+        (stock_code is not None and stock_code.strip().upper() == "B")
+        or (invoice_no is not None and invoice_no.strip().upper().startswith("A"))
+    )
     if invoice_no is None or invoice_no.strip() == "":
         reasons.append("Missing InvoiceNo")
     if stock_code is None or stock_code.strip() == "":
@@ -77,6 +83,6 @@ def get_rejection_reasons(
         reasons.append("Invalid Quantity")
     elif quantity == 0:
         reasons.append("Zero Quantity")
-    if unit_price is None or unit_price < 0:
+    if unit_price is None or (unit_price < 0 and not is_adjustment):
         reasons.append("Invalid UnitPrice")
     return reasons

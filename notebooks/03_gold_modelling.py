@@ -53,6 +53,7 @@ def agg_sales_metrics(grouped_df):
             F.sum("Quantity").alias("net_quantity"),
             F.round(F.sum(F.when(F.col("transaction_type") == "SALE", F.col("line_amount")).otherwise(0)), 2).alias("gross_sales"),
             F.round(F.sum(F.when(F.col("transaction_type") == "RETURN", F.abs(F.col("line_amount"))).otherwise(0)), 2).alias("return_value"),
+            F.round(F.sum(F.when(F.col("transaction_type") == "ADJUSTMENT", F.col("line_amount")).otherwise(0)), 2).alias("adjustment_amount"),
             F.round(F.sum("line_amount"), 2).alias("net_revenue"),
         )
         .withColumn(
